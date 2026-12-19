@@ -559,7 +559,7 @@ function PublishedFarmerNotice() {
                   <button onClick={() => setOpenSchemeId(open ? null : s.id)} className="w-full text-left px-3.5 py-3 flex items-center justify-between gap-2 hover:bg-emerald-50/40">
                     <div className="min-w-0">
                       <span className="text-sm font-bold text-ink">{profile.lang === 'ta' && s.taName ? s.taName : s.name}</span>
-                      <span className="block text-xs text-stone-600 mt-0.5">{s.benefit}</span>
+                      <span className="block text-xs text-stone-600 mt-0.5">{profile.lang === 'ta' && s.taBenefit ? s.taBenefit : s.benefit}</span>
                     </div>
                     <span className="shrink-0 inline-flex items-center gap-1 text-xs font-bold text-forest">
                       {open ? t('Hide') : t('How to Apply')}<Icon n={open ? 'chevronUp' : 'chevronDown'} size={15} />
@@ -567,11 +567,11 @@ function PublishedFarmerNotice() {
                   </button>
                   {open && (
                     <div className="px-3.5 pb-3.5 pt-2 border-t border-stone-100 text-xs space-y-2 bg-stone-50/60">
-                      <div><b className="text-ink">{t('Required Documents')}:</b> {s.docs.join(' · ')}</div>
+                      <div><b className="text-ink">{t('Required Documents')}:</b> {(profile.lang === 'ta' && s.taDocs ? s.taDocs : s.docs).join(' · ')}</div>
                       <div>
                         <b className="text-ink">{t('How to Apply')}:</b>
                         <ol className="list-decimal list-inside mt-1 space-y-1 text-stone-700">
-                          {s.steps.map((st: string, idx: number) => <li key={idx}>{st}</li>)}
+                          {(profile.lang === 'ta' && s.taSteps ? s.taSteps : s.steps).map((st: string, idx: number) => <li key={idx}>{st}</li>)}
                         </ol>
                       </div>
                       <div className="flex flex-wrap gap-3 pt-1 text-forest font-semibold">
@@ -1682,14 +1682,23 @@ const DEFAULT_SCHEMES = [
     taName: 'பிஎம்-கிசான் சம்மான் நிதி திட்டம்',
     category: 'Income Support',
     benefit: '₹6,000 per year in 3 equal installments directly to bank account',
+    taBenefit: 'ஆண்டுக்கு ₹6,000 மூன்று சம தவணைகளில் நேரடியாக வங்கிக் கணக்கில் செலுத்தப்படும்',
     eligibility: 'Small and marginal landholding farmer families with valid Farmer ID & Aadhaar-seeded bank account',
     docs: ['Farmer ID Card', 'Aadhaar Card', 'Land Record (Patta / Chitta)', 'Bank Passbook (Aadhaar-linked)'],
+    taDocs: ['விவசாயி அடையாள அட்டை', 'ஆதார் அட்டை', 'நில ஆவணம் (பட்டா / சிட்டா)', 'வங்கி பாஸ்புக் (ஆதார் இணைக்கப்பட்ட)'],
     steps: [
       'Visit pmkisan.gov.in or your nearest Common Service Centre (CSC) / Farmer Office Center.',
       'Select "New Farmer Registration" and enter your Aadhaar number and Farmer ID.',
       'Upload your Patta/Chitta land document and bank account details.',
       'Complete e-KYC using Aadhaar OTP or biometrics at the Farmer Office.',
       'Track approval status under "Know Your Status" or call helpline 155261.',
+    ],
+    taSteps: [
+      'pmkisan.gov.in இணையதளம் அல்லது அருகிலுள்ள பொது சேவை மையம் / விவசாயிகள் அலுவலக மையத்திற்குச் செல்லவும்.',
+      '"புதிய விவசாயி பதிவு" என்பதைத் தேர்ந்தெடுத்து ஆதார் மற்றும் விவசாயி அடையாள எண்ணை உள்ளிடவும்.',
+      'பட்டா/சிட்டா நில ஆவணம் மற்றும் வங்கிக் கணக்கு விவரங்களைப் பதிவேற்றவும்.',
+      'ஆதார் OTP அல்லது கைரேகை மூலம் e-KYC முடிக்கவும்.',
+      '155261 உதவி எண்ணில் ஒப்புதல் நிலையை அறிந்து கொள்ளலாம்.',
     ],
     helpline: '155261 / 1800-115-526',
     portal: 'pmkisan.gov.in',
@@ -1702,14 +1711,23 @@ const DEFAULT_SCHEMES = [
     taName: 'பிரதம மந்திரி பயிர் காப்பீட்டுத் திட்டம் (PMFBY)',
     category: 'Climate & Crop Insurance',
     benefit: 'Full sum insured protection against rain, flood, drought, hailstorm & cyclone crop loss (low premium: 1.5%–2%)',
+    taBenefit: 'மழை, வெள்ளம், வறட்சி மற்றும் புயல் பயிர் சேதங்களுக்கு குறைந்த பிரீமியத்தில் (1.5%–2%) முழு காப்பீட்டு பாதுகாப்பு',
     eligibility: 'All farmers growing notified crops in the district (loanee and non-loanee farmers)',
     docs: ['Farmer ID Card', 'Aadhaar Card', 'Sowing Certificate / Adangal', 'Bank Passbook'],
+    taDocs: ['விவசாயி அடையாள அட்டை', 'ஆதார் அட்டை', 'விதைப்பு சான்று / அடங்கல்', 'வங்கி பாஸ்புக்'],
     steps: [
       'Apply through pmfby.gov.in, your bank branch, CSC, or the Uzhavan / Farmer Office Center before the seasonal cutoff.',
       'Enter your Farmer ID, district, village, survey number, and crop details.',
       'Pay the subsidized farmer premium (2% Kharif, 1.5% Rabi, 5% commercial/horticultural).',
       'If rain or flood damages your crop, report within 72 hours via the Crop Insurance app or helpline 14447.',
       'Claim compensation is transferred directly to your bank account after field inspection.',
+    ],
+    taSteps: [
+      'pmfby.gov.in, வங்கி கிளை, CSC அல்லது உழவன் / விவசாயிகள் அலுவலக மையம் மூலம் விண்ணப்பிக்கவும்.',
+      'விவசாயி அடையாள எண், மாவட்டம், கிராமம், சர்வே எண் மற்றும் பயிர் விவரங்களை உள்ளிடவும்.',
+      'மானிய பிரீமியத்தைச் (காரீப் 2%, ரபி 1.5%) செலுத்தவும்.',
+      'மழை அல்லது வெள்ள சேதம் ஏற்பட்டால் 72 மணி நேரத்திற்குள் 14447 எண்ணிற்குத் தெரிவிக்கவும்.',
+      'ஆய்வுக்குப் பிறகு இழப்பீட்டுத் தொகை நேரடியாக வங்கிக் கணக்கில் வரவு வைக்கப்படும்.',
     ],
     helpline: '14447',
     portal: 'pmfby.gov.in',
@@ -1722,13 +1740,21 @@ const DEFAULT_SCHEMES = [
     taName: 'கிசான் கிரெடிட் கார்டு (குறைந்த வட்டி கடன்)',
     category: 'Credit & Loan',
     benefit: 'Crop loan up to ₹3 lakh at an effective 4% annual interest rate with timely repayment',
+    taBenefit: 'சரியான நேரத்தில் திருப்பிச் செலுத்தினால் 4% வட்டியில் ₹3 லட்சம் வரை பயிர் கடன்',
     eligibility: 'Owner-cultivators, tenant farmers, and sharecroppers with valid Farmer ID',
     docs: ['Farmer ID Card', 'Aadhaar & PAN Card', 'Land Record (Patta/Chitta) or lease copy', '2 Passport photos'],
+    taDocs: ['விவசாயி அடையாள அட்டை', 'ஆதார் & பான் அட்டை', 'பட்டா/சிட்டா அல்லது குத்தகை நகல்', '2 பாஸ்போர்ட் புகைப்படங்கள்'],
     steps: [
       'Download the KCC form from pmkisan.gov.in or collect it at your local cooperative/nationalized bank.',
       'Submit the filled form with your Farmer ID, Aadhaar, and land record at the bank or Farmer Office Center.',
       'For loans up to ₹1.6 lakh, no collateral security is required.',
       'After verification, your KCC card and credit limit are activated within 14 days.',
+    ],
+    taSteps: [
+      'கூட்டுறவு அல்லது தேசியமயமாக்கப்பட்ட வங்கியில் KCC விண்ணப்பத்தைப் பெறவும்.',
+      'விவசாயி அடையாள அட்டை, ஆதார் மற்றும் நில ஆவணத்துடன் சமர்ப்பிக்கவும்.',
+      '₹1.6 லட்சம் வரையிலான கடனுக்கு பிணையம் தேவையில்லை.',
+      'சரிபார்ப்பிற்குப் பின் 14 நாட்களில் KCC அட்டை வழங்கப்படும்.',
     ],
     helpline: '1800-180-1551',
     portal: 'myscheme.gov.in',
@@ -1741,13 +1767,21 @@ const DEFAULT_SCHEMES = [
     taName: 'தமிழ்நாடு நுண்ணீர் பாசன மானியத் திட்டம்',
     category: 'Water & Drought Support',
     benefit: 'Up to 100% subsidy for small/marginal farmers (75% for others) on drip and sprinkler sets',
+    taBenefit: 'சிறு மற்றும் குறு விவசாயிகளுக்கு சொட்டு/தெளிப்பு நீர்ப்பாசன கருவிகளுக்கு 100% வரை மானியம்',
     eligibility: 'Registered Tamil Nadu farmers owning or cultivating agricultural land with water source',
     docs: ['Farmer ID Card', 'Aadhaar Card', 'Chitta / Adangal & Field Map', 'Soil & Water Test (if available)'],
+    taDocs: ['விவசாயி அடையாள அட்டை', 'ஆதார் அட்டை', 'சிட்டா / அடங்கல் & வயல் வரைபடம்', 'மண் & நீர் பரிசோதனை'],
     steps: [
       'Register on the Uzhavan app or tnhorticulture.tn.gov.in (MIMIS portal).',
       'Select your preferred empaneled micro-irrigation company and upload land records.',
       'The Block Horticulture / Agriculture Officer verifies your field and issues work order.',
       'Subsidy is credited directly after installation and field inspection.',
+    ],
+    taSteps: [
+      'உழவன் செயலி அல்லது tnhorticulture.tn.gov.in இணையதளத்தில் பதிவு செய்யவும்.',
+      'அங்கீகரிக்கப்பட்ட நுண்ணீர் பாசன நிறுவனத்தைத் தேர்ந்தெடுத்து நில ஆவணங்களைப் பதிவேற்றவும்.',
+      'வட்டார தோட்டக்கலை / வேளாண் அதிகாரி வயலை ஆய்வு செய்து பணி ஆணை வழங்குவார்.',
+      'பொருத்திய பின் மானியம் நேரடியாக வழங்கப்படும்.',
     ],
     helpline: '1800-425-1551',
     portal: 'tnhorticulture.tn.gov.in',
@@ -1760,13 +1794,21 @@ const DEFAULT_SCHEMES = [
     taName: 'பிஎம்-குசும் சூரிய சக்தி பம்பு திட்டம்',
     category: 'Energy Subsidy',
     benefit: 'Up to 60% government subsidy on standalone solar irrigation pumps',
+    taBenefit: 'தனிப்பட்ட சூரிய சக்தி பாசன பம்புகளுக்கு 60% வரை அரசு மானியம்',
     eligibility: 'Farmers seeking off-grid solar water pumps to lower irrigation cost',
     docs: ['Farmer ID Card', 'Aadhaar Card', 'Land Ownership Proof', 'Bank Passbook'],
+    taDocs: ['விவசாயி அடையாள அட்டை', 'ஆதார் அட்டை', 'நில உரிமை சான்று', 'வங்கி பாஸ்புக்'],
     steps: [
       'Apply through the state agriculture/energy portal (aed.tn.gov.in) or Farmer Office Center.',
       'Choose pump capacity (3 HP to 10 HP) based on your land size.',
       'Deposit the farmer share once your application is shortlisted.',
       'Authorized vendor installs the solar pump and completes verification.',
+    ],
+    taSteps: [
+      'aed.tn.gov.in இணையதளம் அல்லது விவசாயிகள் அலுவலக மையம் மூலம் விண்ணப்பிக்கவும்.',
+      'நிலத்தின் அளவிற்கு ஏற்ப 3 HP முதல் 10 HP பம்பைத் தேர்ந்தெடுக்கவும்.',
+      'தேர்வானவுடன் விவசாயி பங்குத் தொகையைச் செலுத்தவும்.',
+      'அங்கீகரிக்கப்பட்ட நிறுவனம் சூரிய சக்தி பம்பைப் பொருத்தி சரிபார்க்கும்.',
     ],
     helpline: '1800-180-3333',
     portal: 'pmkusum.mnre.gov.in',
@@ -1782,18 +1824,22 @@ const DEFAULT_FARMERS = [
 
 function buildCallScript(farmer: any, alertsList: any[], schemesList: any[]) {
   const lang = farmer.lang || 'ta';
-  const alertSummaryEn = alertsList.map(a => `${a.title}: ${a.body} Recommended action: ${a.action}`).join(' ');
   const firstAlert = alertsList[0] || { title: 'Weather advisory', body: 'Monitor local weather closely.', action: 'Protect your crop.' };
+  const alertSummaryEn = alertsList.map(a => `${a.enTitle || a.title}: ${a.enBody || a.body} Recommended action: ${a.enAction || a.action}`).join(' ');
   const schemeNames = schemesList.map(s => s.name).join(', ');
   const schemeStepsEn = schemesList.map((s, idx) =>
     `Scheme ${idx + 1}: ${s.name}. Benefit: ${s.benefit}. How to apply: ${s.steps.slice(0, 3).join(' ')} Required documents: ${s.docs.join(', ')}. Helpline: ${s.helpline}.`
   ).join(' ');
 
   if (lang === 'ta') {
+    const aTitle = firstAlert.taTitle || firstAlert.title;
+    const aBody = firstAlert.taBody || firstAlert.body;
+    const aAction = firstAlert.taAction || firstAlert.action;
+    const distTa = locLabel(farmer.district, 'ta');
     const schemeTa = schemesList.map((s, idx) =>
-      `திட்டம் ${idx + 1}: ${s.taName || s.name}. பயன்: ${s.benefit}. விண்ணப்பிக்கும் முறை: உங்கள் விவசாயி அடையாள அட்டை (${farmer.farmerId}), ஆதார் மற்றும் வங்கி புத்தகத்துடன் ${s.portal} இணையதளத்தில் அல்லது அருகிலுள்ள விவசாயிகள் அலுவலக மையத்தில் விண்ணப்பிக்கவும். உதவி எண்: ${s.helpline}.`
+      `திட்டம் ${idx + 1}: ${s.taName || s.name}. பயன்: ${s.taBenefit || s.benefit}. விண்ணப்பிக்கும் முறை: ${(s.taDocs || ['விவசாயி அடையாள அட்டை', 'ஆதார் அட்டை', 'வங்கி பாஸ்புக்']).join(', ')} ஆகிய ஆவணங்களுடன் ${s.portal} இணையதளத்தில் அல்லது அருகிலுள்ள விவசாயிகள் அலுவலக மையத்தில் விண்ணப்பிக்கவும். உதவி எண்: ${s.helpline}.`
     ).join(' ');
-    return `வணக்கம் ${farmer.name}. நான் ClimateCrop AI விவசாயிகள் அலுவலக மையத்திலிருந்து பேசுகிறேன். உங்கள் விவசாயி அடையாள எண் ${farmer.farmerId}, கிராமம் ${farmer.village}, மாவட்டம் ${farmer.district}. முக்கிய காலநிலை எச்சரிக்கை: ${firstAlert.title}. ${firstAlert.body} உடனடி நடவடிக்கை: ${firstAlert.action} ${schemesList.length ? `அரசு திட்டங்கள் அறிவிப்பு: ${schemeTa}` : ''} மேலும் உதவிக்கு உங்கள் விவசாயிகள் அலுவலக மையத்தைத் தொடர்பு கொள்ளுங்கள். நன்றி.`;
+    return `வணக்கம் ${farmer.name}. நான் ClimateCrop AI விவசாயிகள் அலுவலக மையத்திலிருந்து பேசுகிறேன். உங்கள் விவசாயி அடையாள எண் ${farmer.farmerId}, கிராமம் ${farmer.village}, மாவட்டம் ${distTa}. முக்கிய காலநிலை எச்சரிக்கை: ${aTitle}. ${aBody} உடனடி நடவடிக்கை: ${aAction} ${schemesList.length ? `அரசு திட்டங்கள் அறிவிப்பு: ${schemeTa}` : ''} மேலும் உதவிக்கு உங்கள் விவசாயிகள் அலுவலக மையத்தைத் தொடர்பு கொள்ளுங்கள். நன்றி.`;
   }
   if (lang === 'hi') {
     const schemeHi = schemesList.map((s, idx) =>
@@ -1873,12 +1919,20 @@ function FarmerIDCard({ farmer }: any) {
 
 function DemoCallModal({ call, onClose, speech, toast }: any) {
   const { t, profile } = useApp();
-  const ta = profile.lang === 'ta';
+  const [callLang, setCallLang] = useState(call.lang || 'ta');
+  const ta = callLang === 'ta' || profile.lang === 'ta';
   const [phase, setPhase] = useState<'dialing' | 'ringing' | 'connected' | 'ended'>('dialing');
   const [secs, setSecs] = useState(0);
   const [muted, setMuted] = useState(false);
   const timersRef = useRef<any[]>([]);
   const tickRef = useRef<any>(null);
+
+  const activeScript = useMemo(() => {
+    if (call.farmerObj && call.alertsList && call.schemesList && !call.lockCustomScript) {
+      return buildCallScript({ ...call.farmerObj, lang: callLang }, call.alertsList, call.schemesList);
+    }
+    return call.script;
+  }, [call, callLang]);
 
   const clearAll = () => {
     timersRef.current.forEach(clearTimeout);
@@ -1886,7 +1940,9 @@ function DemoCallModal({ call, onClose, speech, toast }: any) {
     if (tickRef.current) { clearInterval(tickRef.current); tickRef.current = null; }
   };
 
-  const startCall = useCallback(() => {
+  const startCall = useCallback((overrideLang?: string, overrideScript?: string) => {
+    const useLang = overrideLang || callLang;
+    const useScript = overrideScript || activeScript;
     clearAll();
     speech.stop();
     setPhase('dialing');
@@ -1896,7 +1952,7 @@ function DemoCallModal({ call, onClose, speech, toast }: any) {
       setPhase('connected');
       tickRef.current = setInterval(() => setSecs(s => s + 1), 1000);
       if (!muted) {
-        speech.speak(call.script, call.lang || 'ta', {
+        speech.speak(useScript, useLang, {
           id: 'demo-call-modal',
           onWarn: (msg: string) => toast(msg),
           onEnd: () => {
@@ -1905,20 +1961,30 @@ function DemoCallModal({ call, onClose, speech, toast }: any) {
           },
         });
       }
-    }, 2200));
-  }, [call, speech, muted, toast]);
+    }, 1800));
+  }, [callLang, activeScript, speech, muted, toast]);
 
   useEffect(() => {
-    startCall();
+    setCallLang(call.lang || 'ta');
+    startCall(call.lang || 'ta', call.script);
     return () => { clearAll(); speech.stop(); };
   }, [call.key]);
+
+  const switchCallLang = (newLang: string) => {
+    setCallLang(newLang);
+    setMuted(false);
+    const nextScript = (call.farmerObj && call.alertsList && call.schemesList)
+      ? buildCallScript({ ...call.farmerObj, lang: newLang }, call.alertsList, call.schemesList)
+      : call.script;
+    startCall(newLang, nextScript);
+  };
 
   const toggleMute = () => {
     if (!muted) { setMuted(true); speech.stop(); }
     else {
       setMuted(false);
       if (phase === 'connected') {
-        speech.speak(call.script, call.lang || 'ta', {
+        speech.speak(activeScript, callLang, {
           id: 'demo-call-modal',
           onWarn: (msg: string) => toast(msg),
           onEnd: () => {
@@ -1937,7 +2003,8 @@ function DemoCallModal({ call, onClose, speech, toast }: any) {
   };
 
   const fmtTime = (n: number) => `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
-  const langInfo = VOICE_LANGS[call.lang] || VOICE_LANGS.en;
+  const langInfo = VOICE_LANGS[callLang] || VOICE_LANGS.ta;
+  const bestVoice = speech.getBestVoice(callLang);
   const phaseLabel =
     phase === 'dialing' ? (ta ? 'எண் இணைக்கிறது…' : 'Dialing…')
     : phase === 'ringing' ? (ta ? 'அழைப்பு ஒலிக்கிறது…' : 'Ringing…')
@@ -1955,38 +2022,48 @@ function DemoCallModal({ call, onClose, speech, toast }: any) {
           <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/25 border border-amber-300/40 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-100">
             <Icon n="phoneCall" size={12} /> {t('DEMO CALL')} · {langInfo.native}
           </span>
-          <div className="relative mx-auto mt-5 h-24 w-24 grid place-items-center">
+          <div className="relative mx-auto mt-4 h-20 w-20 grid place-items-center">
             {(phase === 'dialing' || phase === 'ringing') && (
               <>
                 <span className="absolute inset-0 rounded-full bg-fresh/40 ring-pulse" />
                 <span className="absolute inset-0 rounded-full bg-fresh/25 ring-pulse" style={{ animationDelay: '.6s' }} />
               </>
             )}
-            <div className="relative h-20 w-20 rounded-full bg-white/15 border-2 border-white/40 grid place-items-center font-display font-extrabold text-3xl text-white">
+            <div className="relative h-16 w-16 rounded-full bg-white/15 border-2 border-white/40 grid place-items-center font-display font-extrabold text-2xl text-white">
               {(call.farmerName || 'F').charAt(0).toUpperCase()}
             </div>
           </div>
-          <h3 className="font-display font-extrabold text-xl mt-3">{call.farmerName}</h3>
+          <h3 className="font-display font-extrabold text-xl mt-2">{call.farmerName}</h3>
           <p className="text-xs text-green-100 font-mono mt-0.5">+91 {call.phone} · {call.farmerId}</p>
-          <p className="text-sm font-bold text-amber-200 mt-2 flex items-center justify-center gap-2">
+          <p className="text-sm font-bold text-amber-200 mt-1.5 flex items-center justify-center gap-2">
             {phase === 'connected' && !muted && <AudioWave active color="#FDE68A" />}
             {phaseLabel}
           </p>
+          <div className="mt-3 flex flex-wrap justify-center gap-1.5">
+            {[['ta', 'தமிழ்'], ['en', 'English'], ['hi', 'हिन्दी'], ['te', 'తెలుగు'], ['kn', 'ಕನ್ನಡ'], ['ml', 'മലയാളം']].map(([k, lbl]) => (
+              <button key={k} onClick={() => switchCallLang(k)} className={'px-2.5 py-1 rounded-full text-[11px] font-bold transition ' + (callLang === k ? 'bg-amber-300 text-ink' : 'bg-white/15 text-white hover:bg-white/25')}>
+                {lbl}
+              </button>
+            ))}
+          </div>
         </div>
 
-        <div className="p-5 space-y-4">
-          <div className="rounded-2xl bg-stone-50 border border-stone-200 p-3.5 max-h-44 overflow-y-auto">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-stone-400 mb-1">{t('Live Call Caption')}</p>
-            <p className="text-xs text-ink leading-relaxed whitespace-pre-wrap">{call.script}</p>
+        <div className="p-5 space-y-3">
+          <div className={'rounded-xl px-3 py-2 text-[11px] font-semibold flex items-center gap-2 ' + (bestVoice ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-amber-50 text-amber-900 border border-amber-200')}>
+            <span className={'h-2 w-2 rounded-full shrink-0 ' + (bestVoice ? 'bg-emerald-500' : 'bg-amber-500')} />
+            {bestVoice
+              ? `${langInfo.label} குரல் தயார் / voice ready: ${bestVoice.name}`
+              : `No ${langInfo.label} voice pack installed on this PC/browser. Open in Microsoft Edge or install ${langInfo.label} Speech in Windows Settings → Time & Language → Speech.`}
           </div>
-          <p className="text-[11px] text-stone-500 text-center">
-            {ta ? 'இது உலாவி மாதிரி AI அழைப்பு. நேரடி +91 அழைப்பிற்கு Exotel விவரங்களை அமைக்கவும்.' : 'Simulated browser AI demo call (works on GitHub Pages). Add Exotel keys in Step 4 for real +91 mobile calls.'}
-          </p>
-          <div className="flex items-center justify-center gap-3">
+          <div className="rounded-2xl bg-stone-50 border border-stone-200 p-3.5 max-h-44 overflow-y-auto">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-stone-400 mb-1">{t('Live Call Caption')} ({langInfo.native})</p>
+            <p className="text-xs text-ink leading-relaxed whitespace-pre-wrap">{activeScript}</p>
+          </div>
+          <div className="flex items-center justify-center gap-3 pt-1">
             <button onClick={toggleMute} className={'inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold border transition ' + (muted ? 'bg-amber-50 border-amber-300 text-amber-900' : 'bg-white border-stone-300 text-ink hover:bg-stone-50')}>
               <Icon n={muted ? 'volumeX' : 'volume'} size={15} />{muted ? t('Unmute') : t('Mute')}
             </button>
-            <button onClick={() => { setMuted(false); startCall(); }} className="inline-flex items-center gap-1.5 rounded-xl bg-green-50 border border-green-200 px-4 py-2.5 text-xs font-bold text-forest hover:bg-green-100">
+            <button onClick={() => { setMuted(false); startCall(callLang, activeScript); }} className="inline-flex items-center gap-1.5 rounded-xl bg-green-50 border border-green-200 px-4 py-2.5 text-xs font-bold text-forest hover:bg-green-100">
               <Icon n="reset" size={14} />{t('Replay Call')}
             </button>
             {phase !== 'ended' ? (
@@ -2034,7 +2111,7 @@ function OfficeCenterPage() {
   // Editable Exotel Call Content state
   const [useCustomScript, setUseCustomScript] = useState(false);
   const [customScript, setCustomScript] = useState('');
-  const [callLangOverride, setCallLangOverride] = useState('auto');
+  const [callLangOverride, setCallLangOverride] = useState('ta');
   const [repeatCount, setRepeatCount] = useState(2);
 
   // In-app Exotel configuration & single-number test call state
@@ -2214,11 +2291,12 @@ function OfficeCenterPage() {
   };
 
   const openDemoCallFor = (farmer: any, customMsg?: string, langOverride?: string) => {
-    const lang = langOverride || (callLangOverride === 'auto' ? (farmer.lang || 'ta') : callLangOverride);
+    const lang = langOverride || (callLangOverride === 'auto' ? (farmer.lang || 'ta') : callLangOverride) || 'ta';
+    const alertsUse = selectedAlerts.length ? selectedAlerts : [alerts[0]].filter(Boolean);
     const scriptText = customMsg
       || (useCustomScript && customScript.trim()
-        ? applyCallTemplate(customScript, farmer, selectedAlerts.length ? selectedAlerts : [alerts[0]].filter(Boolean), selectedSchemes)
-        : buildCallScript({ ...farmer, lang }, selectedAlerts.length ? selectedAlerts : [alerts[0]].filter(Boolean), selectedSchemes));
+        ? applyCallTemplate(customScript, farmer, alertsUse, selectedSchemes)
+        : buildCallScript({ ...farmer, lang }, alertsUse, selectedSchemes));
     setDemoCallData({
       key: Date.now(),
       farmerName: farmer.name || 'Farmer',
@@ -2226,6 +2304,10 @@ function OfficeCenterPage() {
       phone: String(farmer.phone || '9842100112').replace(/\D/g, '').slice(-10),
       lang,
       script: scriptText,
+      farmerObj: farmer,
+      alertsList: alertsUse,
+      schemesList: selectedSchemes,
+      lockCustomScript: Boolean(customMsg && useCustomScript),
     });
   };
 
@@ -2407,7 +2489,7 @@ function OfficeCenterPage() {
                             <span className="text-sm font-semibold text-ink">{profile.lang === 'ta' && s.taName ? s.taName : s.name}</span>
                             <span className="rounded-full bg-amber-50 text-amber-800 ring-1 ring-amber-600/20 px-2 py-0.5 text-[10px] font-semibold">{t(s.category)}</span>
                           </div>
-                          <p className="text-xs text-stone-600 mt-1">{s.benefit}</p>
+                          <p className="text-xs text-stone-600 mt-1">{profile.lang === 'ta' && s.taBenefit ? s.taBenefit : s.benefit}</p>
                           <p className="text-[11px] text-stone-500 mt-1"><b>{t('Portal')}:</b> {s.portal} · <b>{t('Helpline')}:</b> {s.helpline}</p>
                         </div>
                       </div>
@@ -2953,7 +3035,13 @@ function App() {
   const [toasts, setToasts] = useState<any[]>([]);
   const [ready, setReady] = useState(false);
   const [farmers, setFarmers] = useState<any[]>(() => loadRaw('cc_farmers', DEFAULT_FARMERS));
-  const [schemes, setSchemes] = useState<any[]>(() => loadRaw('cc_schemes', DEFAULT_SCHEMES));
+  const [schemes, setSchemes] = useState<any[]>(() => {
+    const saved = loadRaw('cc_schemes', DEFAULT_SCHEMES);
+    return Array.isArray(saved) ? saved.map((s: any) => {
+      const def = DEFAULT_SCHEMES.find(d => d.id === s.id);
+      return def ? { ...def, ...s, taName: s.taName || def.taName, taBenefit: s.taBenefit || def.taBenefit, taDocs: s.taDocs || def.taDocs, taSteps: s.taSteps || def.taSteps } : s;
+    }) : DEFAULT_SCHEMES;
+  });
   const [publishedBroadcast, setPublishedBroadcast] = useState<any>(() => loadRaw('cc_published', null));
   const [callLogs, setCallLogs] = useState<any[]>(() => loadRaw('cc_call_logs', []));
   const [callQueueRunning, setCallQueueRunning] = useState(false);
@@ -2993,6 +3081,12 @@ function App() {
   const risk = useMemo(() => computeRisk(w, profile.crop, profile.stage), [w, profile.crop, profile.stage]);
   const alerts = useMemo(() => ALERT_T.filter(a => !alertSt.dismissed.includes(a.id)).map(a => ({
     ...a,
+    enTitle: a.title,
+    taTitle: a.taTitle || a.title,
+    enAction: a.action,
+    taAction: a.taAction || a.action,
+    enBody: a.text(w),
+    taBody: a.taText ? a.taText(w) : a.text(w),
     title: profile.lang === 'ta' && a.taTitle ? a.taTitle : a.title,
     action: profile.lang === 'ta' && a.taAction ? a.taAction : a.action,
     read: alertSt.read.includes(a.id),
