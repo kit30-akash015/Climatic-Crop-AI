@@ -12,6 +12,40 @@ const ENV_PATH = path.join(ROOT, '.env');
 const MESSAGE_STORE = new Map();
 const MAX_MESSAGES = 500;
 
+// In-memory store for inbound calls received via Exotel ExoPhone webhook
+const INBOUND_LOGS = [];
+const MAX_INBOUND = 200;
+
+function recordInboundCall(entry) {
+  const existing = INBOUND_LOGS.find((x) => entry.callSid && x.callSid === entry.callSid);
+  if (existing) {
+    Object.assign(existing, entry, { updatedAt: new Date().toISOString() });
+    return existing;
+  }
+  const rec = {
+    id: 'INB-' + crypto.randomBytes(4).toString('hex').toUpperCase(),
+    time: new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }),
+    resolved: false,
+    mode: 'exotel-inbound',
+    ...entry,
+  };
+  INBOUND_LOGS.unshift(rec);
+  if (INBOUND_LOGS.length > MAX_INBOUND) INBOUND_LOGS.pop();
+  return rec;
+}
+
+function readRawBody(req) {
+  return new Promise((resolve) => {
+    let raw = '';
+    req.on('data', (chunk) => {
+      raw += chunk;
+      if (raw.length > 512 * 1024) req.destroy();
+    });
+    req.on('end', () => resolve(raw));
+    req.on('error', () => resolve(''));
+  });
+}
+
 function storeCallMessage(entry) {
   const id = crypto.randomBytes(8).toString('hex');
   if (MESSAGE_STORE.size >= MAX_MESSAGES) {
@@ -306,6 +340,78 @@ function sendJson(res, status, obj) {
 http.createServer(async (req, res) => {
   const fullUrl = new URL(req.url || '/', `http://127.0.0.1:${PORT}`);
   const urlPath = decodeURIComponent(fullUrl.pathname);
+
+  // Exotel Inbound Call Webhook (point your ExoPhone / App Bazaar Passthru or Greeting URL here)
+  if (urlPath === '/api/exotel-inbound' && (req.method === 'GET' || req.method === 'POST')) {
+    const params = Object.fromEntries(fullUrl.searchParams.entries());
+    if (req.method === 'POST') {
+      const raw = await readRawBody(req);
+      try {
+        if (raw.trim().startsWith('{')) Object.assign(params, JSON.parse(raw));
+        else for (const [k, v] of new URLSearchParams(raw).entries()) params[k] = v;
+      } catch (e) {}
+    }
+    const callSid = String(params.CallSid || params.call_sid || '').trim();
+    const rawFrom = String(params.CallFrom || params.From || params.caller || '').trim();
+    const norm = normalizeIndianPhone(rawFrom);
+    const digits = String(params.digits || params.Digits || '').replace(/\D/g, '').trim();
+    const lang = EXOTEL_LANG_MAP[params.lang] ? params.lang : 'ta';
+    const langCode = EXOTEL_LANG_MAP[lang] || 'ta-IN';
+
+    const topicMap = {
+      '1': 'Weather & Rain Alert',
+      '2': 'Crop Risk & Protection',
+      '3': 'Government Schemes & How to Apply',
+      '4': 'Officer Callback Request',
+    };
+    const callbackRequested = digits === '4';
+    recordInboundCall({
+      callSid: callSid || ('EXO-' + Date.now()),
+      phone: norm ? norm.local10 : rawFrom,
+      to: String(params.CallTo || params.To || ''),
+      status: callbackRequested ? 'Callback Requested' : (params.CallStatus || 'Received'),
+      digits,
+      topic: topicMap[digits] || 'Helpline Menu',
+      callbackRequested,
+      lang,
+    });
+
+    const taReplies = {
+      '': 'வணக்கம். ClimateCrop AI விவசாயிகள் உதவி மையத்திற்கு வரவேற்கிறோம். மழை மற்றும் வானிலை எச்சரிக்கைக்கு 1 அழுத்தவும். பயிர் பாதுகாப்பு ஆலோசனைக்கு 2 அழுத்தவும். அரசு திட்டங்கள் மற்றும் விண்ணப்பிக்கும் முறைக்கு 3 அழுத்தவும். விவசாய அதிகாரியின் திரும்ப அழைப்பிற்கு 4 அழுத்தவும்.',
+      '1': 'வானிலை எச்சரிக்கை: அடுத்த சில நாட்களில் கனமழை பெய்ய வாய்ப்புள்ளது. மருந்து தெளிப்பதைத் தவிர்த்து, வடிகால் வாய்க்கால்களைச் சுத்தம் செய்யுங்கள்.',
+      '2': 'பயிர் பாதுகாப்பு: தாழ்வான வயல்களில் நீர் தேங்காமல் பாதுகாக்கவும். அதிகாலை அல்லது மாலை 5 மணிக்குப் பிறகு பாசனம் செய்யுங்கள்.',
+      '3': 'அரசு திட்டங்கள்: பிஎம்-கிசான் ஆண்டுக்கு 6000 ரூபாய், மற்றும் பயிர் காப்பீடு திட்டம் உள்ளது. உங்கள் விவசாயி அடையாள அட்டை, ஆதார், வங்கி பாஸ்புக் உடன் அருகிலுள்ள விவசாயிகள் அலுவலக மையத்தில் விண்ணப்பிக்கவும். உதவி எண் 1800 180 1551.',
+      '4': 'உங்கள் திரும்ப அழைப்பு கோரிக்கை பதிவு செய்யப்பட்டது. எங்கள் விவசாய அதிகாரி விரைவில் உங்கள் எண்ணிற்குத் தொடர்பு கொள்வார். நன்றி.',
+    };
+    const replyText = taReplies[digits] || taReplies[''];
+    const format = String(params.format || 'xml').toLowerCase();
+    if (format === 'text') {
+      res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+      return res.end(replyText);
+    }
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<Response>\n  <Say language="${langCode}">${xmlEscape(replyText)}</Say>\n</Response>`;
+    res.writeHead(200, { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'no-store' });
+    return res.end(xml);
+  }
+
+  // List received Exotel inbound calls
+  if (urlPath === '/api/inbound-calls' && req.method === 'GET') {
+    return sendJson(res, 200, { ok: true, calls: INBOUND_LOGS });
+  }
+
+  // Mark inbound callback request as resolved
+  if (urlPath === '/api/inbound-resolve' && req.method === 'POST') {
+    try {
+      const body = await readJsonBody(req);
+      const item = INBOUND_LOGS.find((x) => x.id === body.id);
+      if (!item) return sendJson(res, 404, { ok: false, error: 'Inbound call not found.' });
+      item.resolved = Boolean(body.resolved !== false);
+      if (item.resolved) item.status = 'Resolved';
+      return sendJson(res, 200, { ok: true, call: item });
+    } catch (err) {
+      return sendJson(res, 500, { ok: false, error: err.message });
+    }
+  }
 
   // Exotel Greeting / ExoML webhook (serves the exact edited script for dynamic voice playback)
   if (urlPath === '/api/exotel-greeting' && (req.method === 'GET' || req.method === 'POST')) {

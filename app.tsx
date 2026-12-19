@@ -235,6 +235,15 @@ const TA: Record<string, string> = {
   'Call Completed': 'அழைப்பு முடிந்தது',
   'Live Call Caption': 'நேரடி அழைப்பு உரை',
   'DEMO CALL': 'மாதிரி அழைப்பு',
+  'Receive Calls': 'வரும் அழைப்புகள்',
+  'Incoming Farmer Call': 'விவசாயியிடமிருந்து வரும் அழைப்பு',
+  'Answer': 'ஏற்கவும்',
+  'Decline': 'நிராகரி',
+  'Simulate Incoming Call': 'வரும் அழைப்பை சோதி',
+  'Callback Requested': 'திரும்ப அழைப்பு கோரிக்கை',
+  'Mark Resolved': 'தீர்க்கப்பட்டது',
+  'Call Back': 'திரும்ப அழை',
+  'Inbound Call Logs': 'வரும் அழைப்புப் பதிவுகள்',
   'Voice language': 'குரல் மொழி',
   'Income Support': 'வருமான ஆதரவு', 'Climate & Crop Insurance': 'பயிர் காப்பீடு',
   'Credit & Loan': 'வேளாண் கடன்', 'Water & Drought Support': 'பாசனம் & வறட்சி ஆதரவு',
@@ -2082,6 +2091,239 @@ function DemoCallModal({ call, onClose, speech, toast }: any) {
   );
 }
 
+function InboundCallModal({ incoming, onClose, onSaveLog }: any) {
+  const { t, profile, speech, toast, alerts, schemes, risk, w } = useApp();
+  const [callLang, setCallLang] = useState(incoming.lang || 'ta');
+  const ta = callLang === 'ta';
+  const [state, setState] = useState<'ringing' | 'active' | 'ended'>('ringing');
+  const [secs, setSecs] = useState(0);
+  const [muted, setMuted] = useState(false);
+  const [listening, setListening] = useState(false);
+  const [inputTxt, setInputTxt] = useState('');
+  const [transcript, setTranscript] = useState<any[]>([]);
+  const [callbackReq, setCallbackReq] = useState(false);
+  const [topics, setTopics] = useState<string[]>([]);
+  const tickRef = useRef<any>(null);
+  const savedRef = useRef(false);
+  const recRef = useRef<any>(null);
+
+  const stopAll = () => {
+    if (tickRef.current) { clearInterval(tickRef.current); tickRef.current = null; }
+    try { recRef.current && recRef.current.abort(); } catch (e) {}
+    speech.stop();
+  };
+
+  useEffect(() => () => stopAll(), []);
+
+  const getGreeting = (lang: string) => {
+    const nm = incoming.farmerName || (lang === 'ta' ? 'விவசாயி' : 'Farmer');
+    if (lang === 'ta') return `வணக்கம் ${nm}. ClimateCrop AI விவசாயிகள் உதவி மையத்திற்கு வரவேற்கிறோம். மழை மற்றும் வானிலை எச்சரிக்கைக்கு 1 அழுத்தவும். பயிர் பாதுகாப்புக்கு 2 அழுத்தவும். அரசு திட்டங்கள் மற்றும் விண்ணப்பிக்கும் முறைக்கு 3 அழுத்தவும். விவசாய அதிகாரியின் திரும்ப அழைப்பிற்கு 4 அழுத்தவும். அல்லது உங்கள் கேள்வியைப் பேசுங்கள்.`;
+    if (lang === 'hi') return `नमस्ते ${nm}। ClimateCrop AI किसान हेल्पलाइन में आपका स्वागत है। बारिश अलर्ट के लिए 1, फसल जोखिम के लिए 2, सरकारी योजनाओं के लिए 3, और अधिकारी कॉलबैक के लिए 4 दबाएँ।`;
+    return `Hello ${nm}. Welcome to the ClimateCrop AI Farmer Helpline. Press 1 for rain and weather alerts, 2 for crop risk protection, 3 for government schemes and how to apply, or 4 to request an officer callback. You can also speak or type your question.`;
+  };
+
+  const getIvrReply = (digit: string, lang: string) => {
+    const al = alerts[0];
+    const sch = schemes.slice(0, 2);
+    if (digit === '1') {
+      setTopics(p => [...new Set([...p, 'Weather & Rain Alert'])]);
+      if (lang === 'ta') return `வானிலை எச்சரிக்கை (${locLabel(incoming.district || 'Coimbatore', 'ta')}): ${al ? `${al.taTitle || al.title}. ${al.taBody || al.body} உடனடி நடவடிக்கை: ${al.taAction || al.action}` : `நாளை மழை வாய்ப்பு ${w[1].prob}%, சுமார் ${w[1].rain} மி.மீ.`}`;
+      return `Weather alert for ${incoming.district || 'your district'}: ${al ? `${al.enTitle || al.title}. ${al.enBody || al.body} Action: ${al.enAction || al.action}` : `${w[1].prob}% rain chance tomorrow, around ${w[1].rain} mm.`}`;
+    }
+    if (digit === '2') {
+      setTopics(p => [...new Set([...p, 'Crop Risk & Protection'])]);
+      const crop = incoming.crop || profile.crop;
+      if (lang === 'ta') return `உங்கள் ${t(crop)} பயிருக்கு அதிக ஆபத்து: ${TA[RISK_EN[risk.top.key]] || risk.top.key} (${risk.top.value}%). நடவடிக்கை: ${ACT_TA[risk.top.key]} ${CROP_TIP_TA[crop] || ''}`;
+      return `Top risk for your ${crop}: ${RISK_EN[risk.top.key]} (${risk.top.value}%). Action: ${ACT[risk.top.key]} ${CROP_TIP[crop] || ''}`;
+    }
+    if (digit === '3') {
+      setTopics(p => [...new Set([...p, 'Government Schemes & How to Apply'])]);
+      if (lang === 'ta') {
+        const list = sch.map((s: any, i: number) => `திட்டம் ${i + 1}: ${s.taName || s.name}. பயன்: ${s.taBenefit || s.benefit}. இணையதளம்: ${s.portal}. உதவி எண்: ${s.helpline}.`).join(' ');
+        return `உங்களுக்குப் பொருந்தும் அரசு திட்டங்கள்: ${list} விவசாயி அடையாள அட்டை, ஆதார் மற்றும் வங்கி பாஸ்புக் உடன் அருகிலுள்ள விவசாயிகள் அலுவலக மையத்தில் விண்ணப்பிக்கலாம்.`;
+      }
+      const list = sch.map((s: any, i: number) => `Scheme ${i + 1}: ${s.name}. Benefit: ${s.benefit}. Apply at ${s.portal} or helpline ${s.helpline}.`).join(' ');
+      return `Available government schemes: ${list} Carry your Farmer ID, Aadhaar, and bank passbook to your Farmer Office Center.`;
+    }
+    if (digit === '4') {
+      setCallbackReq(true);
+      setTopics(p => [...new Set([...p, 'Officer Callback Request'])]);
+      if (lang === 'ta') return `உங்கள் திரும்ப அழைப்பு கோரிக்கை பதிவு செய்யப்பட்டது. எங்கள் விவசாய அதிகாரி விரைவில் +91 ${incoming.phone} எண்ணிற்குத் தொடர்பு கொள்வார். நன்றி.`;
+      return `Your callback request has been saved. A Farmer Officer will call you back soon on +91 ${incoming.phone}. Thank you.`;
+    }
+    return getGreeting(lang);
+  };
+
+  const speakAi = (text: string, lang: string) => {
+    setTranscript(tr => [...tr, { r: 'a', x: text }]);
+    if (!muted) {
+      speech.speak(text, lang, { id: 'inbound-call-ai', onWarn: (m: string) => toast(m) });
+    }
+  };
+
+  const answerCall = () => {
+    setState('active');
+    tickRef.current = setInterval(() => setSecs(s => s + 1), 1000);
+    speakAi(getGreeting(callLang), callLang);
+  };
+
+  const pressKey = (k: string) => {
+    if (state !== 'active') return;
+    setTranscript(tr => [...tr, { r: 'u', x: ta ? `விசை ${k} அழுத்தப்பட்டது` : `Pressed ${k}` }]);
+    speakAi(getIvrReply(k, callLang), callLang);
+  };
+
+  const askInbound = (q: string) => {
+    const clean = (q || '').trim();
+    if (!clean || state !== 'active') return;
+    setTranscript(tr => [...tr, { r: 'u', x: clean }]);
+    setInputTxt('');
+    const eff = detectTextLang(clean, callLang);
+    if (/callback|officer|call me|அதிகாரி|திரும்ப அழை/i.test(clean)) {
+      speakAi(getIvrReply('4', eff), eff);
+      return;
+    }
+    if (/scheme|pm-kisan|pmfby|insur|subsid|திட்டம்|மானிய|காப்பீ/i.test(clean)) {
+      speakAi(getIvrReply('3', eff), eff);
+      return;
+    }
+    setTopics(p => [...new Set([...p, 'Custom Voice Question'])]);
+    speakAi(voiceReply(clean, eff, { profile, w, risk, publishedBroadcast: null }), eff);
+  };
+
+  const toggleMic = () => {
+    if (listening) { try { recRef.current && recRef.current.stop(); } catch (e) {} setListening(false); return; }
+    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SR) { toast(ta ? 'இந்த உலாவியில் மைக் ஆதரவு இல்லை — கீழே தட்டச்சு செய்யவும்.' : 'Mic not supported here — type or use keypad.'); return; }
+    try {
+      const r = new SR();
+      r.lang = (VOICE_LANGS[callLang] || VOICE_LANGS.ta).bcp47;
+      r.interimResults = false;
+      let got = '';
+      r.onresult = (ev: any) => { got = Array.from(ev.results).map((q: any) => q[0].transcript).join(' ').trim(); };
+      r.onend = () => { setListening(false); if (got) askInbound(got); };
+      r.onerror = () => { setListening(false); toast(ta ? 'பேச்சு கிடைக்கவில்லை. விசைப்பலகையைப் பயன்படுத்தவும்.' : 'Could not hear speech. Use the keypad or type.'); };
+      recRef.current = r;
+      setListening(true);
+      r.start();
+    } catch (e) { setListening(false); }
+  };
+
+  const saveAndClose = (declined = false) => {
+    stopAll();
+    if (!savedRef.current) {
+      savedRef.current = true;
+      onSaveLog({
+        id: 'INB-' + Date.now().toString().slice(-6),
+        time: new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }),
+        farmerName: incoming.farmerName || 'Unregistered Caller',
+        farmerId: incoming.farmerId || 'UNREGISTERED',
+        phone: incoming.phone,
+        village: incoming.village || '',
+        district: incoming.district || '',
+        lang: callLang,
+        durationSec: secs,
+        status: declined ? 'Missed / Declined' : callbackReq ? 'Callback Requested' : 'Answered by AI',
+        topic: topics.join(', ') || (declined ? 'Declined' : 'Helpline Menu'),
+        callbackRequested: callbackReq,
+        resolved: false,
+        mode: 'demo-inbound',
+        transcript,
+      });
+    }
+    onClose();
+  };
+
+  const fmtTime = (n: number) => `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
+  const langInfo = VOICE_LANGS[callLang] || VOICE_LANGS.ta;
+
+  return (
+    <div className="fixed inset-0 z-[60] grid place-items-center p-4" role="dialog" aria-modal="true" aria-label={t('Incoming Farmer Call')}>
+      <div className="absolute inset-0 bg-ink/60 backdrop-blur-sm" onClick={() => saveAndClose(state === 'ringing')} />
+      <div className="relative w-full max-w-lg rounded-3xl overflow-hidden shadow-2xl bg-white page-in max-h-[92vh] flex flex-col">
+        <div className="leafbg text-white p-5 text-center relative shrink-0">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-400/25 border border-sky-300/40 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-sky-100">
+            <Icon n="phoneCall" size={12} /> {state === 'ringing' ? t('Incoming Farmer Call') : `${t('DEMO CALL')} · ${langInfo.native}`}
+          </span>
+          <h3 className="font-display font-extrabold text-xl mt-2">{incoming.farmerName || 'Farmer Caller'}</h3>
+          <p className="text-xs text-green-100 font-mono mt-0.5">+91 {incoming.phone} · {incoming.farmerId || 'UNREGISTERED'}</p>
+          <p className="text-sm font-bold text-amber-200 mt-1 flex items-center justify-center gap-2">
+            {state === 'active' && speech.speaking && !muted && <AudioWave active color="#FDE68A" />}
+            {state === 'ringing' ? (ta ? 'விவசாயி அழைக்கிறார்…' : 'Incoming call ringing…') : `${ta ? 'இணைந்தது' : 'Connected'} · ${fmtTime(secs)}`}
+          </p>
+          {state === 'active' && (
+            <div className="mt-2.5 flex flex-wrap justify-center gap-1">
+              {[['ta', 'தமிழ்'], ['en', 'English'], ['hi', 'हिन्दी'], ['te', 'తెలుగు'], ['kn', 'ಕನ್ನಡ'], ['ml', 'മലയാളം']].map(([k, lbl]) => (
+                <button key={k} onClick={() => { setCallLang(k); speakAi(getGreeting(k), k); }} className={'px-2 py-0.5 rounded-full text-[10px] font-bold ' + (callLang === k ? 'bg-amber-300 text-ink' : 'bg-white/15 text-white hover:bg-white/25')}>{lbl}</button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {state === 'ringing' ? (
+          <div className="p-8 text-center space-y-5">
+            <div className="relative mx-auto h-24 w-24 grid place-items-center">
+              <span className="absolute inset-0 rounded-full bg-fresh/40 ring-pulse" />
+              <span className="absolute inset-0 rounded-full bg-fresh/25 ring-pulse" style={{ animationDelay: '.6s' }} />
+              <span className="relative h-20 w-20 rounded-full bg-forest text-white grid place-items-center shadow-xl"><Icon n="phoneCall" size={32} /></span>
+            </div>
+            <p className="text-xs text-stone-600">{incoming.village ? `${incoming.village}, ${locLabel(incoming.district, profile.lang)} · ${t(incoming.crop || 'Paddy')}` : (ta ? 'பதிவு செய்யப்படாத விவசாயி எண்' : 'Unregistered caller number')}</p>
+            <div className="flex items-center justify-center gap-4">
+              <button onClick={() => saveAndClose(true)} className="inline-flex items-center gap-2 rounded-2xl bg-red-600 px-6 py-3 text-sm font-bold text-white hover:bg-red-700 shadow-lg"><Icon n="x" size={18} />{t('Decline')}</button>
+              <button onClick={answerCall} className="inline-flex items-center gap-2 rounded-2xl bg-emerald-600 px-7 py-3 text-sm font-bold text-white hover:bg-emerald-700 shadow-lg"><Icon n="phone" size={18} />{t('Answer')}</button>
+            </div>
+          </div>
+        ) : (
+          <div className="p-4 flex-1 overflow-y-auto space-y-3">
+            {/* IVR Keypad */}
+            <div className="grid grid-cols-5 gap-1.5">
+              {[
+                ['1', ta ? 'மழை' : 'Rain'],
+                ['2', ta ? 'ஆபத்து' : 'Risk'],
+                ['3', ta ? 'திட்டம்' : 'Schemes'],
+                ['4', ta ? 'அதிகாரி' : 'Officer'],
+                ['0', ta ? 'மீண்டும்' : 'Repeat'],
+              ].map(([k, lbl]) => (
+                <button key={k} onClick={() => pressKey(k)} className="rounded-xl border border-stone-200 bg-green-50/70 hover:bg-green-100 py-2 text-center transition">
+                  <span className="block font-display font-extrabold text-sm text-forest">{k}</span>
+                  <span className="block text-[10px] font-semibold text-stone-700">{lbl}</span>
+                </button>
+              ))}
+            </div>
+
+            {/* Live two-way transcript */}
+            <div className="rounded-2xl bg-stone-50 border border-stone-200 p-3 max-h-48 overflow-y-auto space-y-2">
+              {transcript.map((m, idx) => (
+                <div key={idx} className={'flex ' + (m.r === 'u' ? 'justify-end' : 'justify-start')}>
+                  <div className={'max-w-[88%] rounded-2xl px-3 py-1.5 text-xs leading-relaxed ' + (m.r === 'u' ? 'bg-forest text-white rounded-br-md' : 'bg-white border border-stone-200 text-ink rounded-bl-md')}>{m.x}</div>
+                </div>
+              ))}
+            </div>
+
+            {/* Farmer mic / text input */}
+            <form onSubmit={e => { e.preventDefault(); askInbound(inputTxt); }} className="flex gap-2">
+              <button type="button" onClick={toggleMic} className={'h-10 w-10 shrink-0 rounded-xl grid place-items-center text-white ' + (listening ? 'bg-red-600' : 'bg-emerald-600 hover:bg-emerald-700')} aria-label="Speak">
+                <Icon n={listening ? 'stop' : 'mic'} size={17} />
+              </button>
+              <input value={inputTxt} onChange={e => setInputTxt(e.target.value)} placeholder={ta ? 'விவசாயி கேள்வி (எ.கா. மழை, திட்டம், அதிகாரி)…' : 'Farmer question (rain, scheme, callback)…'} className={selCls + ' py-2 text-xs'} />
+              <button className="h-10 px-3 rounded-xl bg-forest text-white grid place-items-center" aria-label="Send"><Icon n="send" size={16} /></button>
+            </form>
+
+            <div className="flex items-center justify-center gap-3 pt-1">
+              <button onClick={() => { if (!muted) { setMuted(true); speech.stop(); } else setMuted(false); }} className={'inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold border ' + (muted ? 'bg-amber-50 border-amber-300 text-amber-900' : 'bg-white border-stone-300 text-ink')}>
+                <Icon n={muted ? 'volumeX' : 'volume'} size={14} />{muted ? t('Unmute') : t('Mute')}
+              </button>
+              <button onClick={() => saveAndClose(false)} className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-5 py-2 text-xs font-bold text-white hover:bg-red-700">
+                <Icon n="phone" size={14} />{t('End Call')}
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function OfficeCenterPage() {
   const {
     t, toast, w, alerts, profile, speech,
@@ -2090,9 +2332,10 @@ function OfficeCenterPage() {
     publishedBroadcast, publishBroadcast, unpublishBroadcast,
     callLogs, callQueueRunning, replayCallLog, clearCallLogs,
     callConfig, refreshCallConfig,
+    inboundLogs, addInboundLog, resolveInboundLog, clearInboundLogs, refreshInboundLogs,
   } = useApp();
 
-  const [tab, setTab] = useState<'publish' | 'register' | 'logs'>('publish');
+  const [tab, setTab] = useState<'publish' | 'register' | 'logs' | 'receive'>('publish');
   const [selectedAlertIds, setSelectedAlertIds] = useState<string[]>(() => alerts.slice(0, 2).map((a: any) => a.id));
   const [selectedSchemeIds, setSelectedSchemeIds] = useState<string[]>(() => ['pm-kisan', 'pmfby']);
   const [targetDistrict, setTargetDistrict] = useState('ALL');
@@ -2126,6 +2369,9 @@ function OfficeCenterPage() {
   const [testCalling, setTestCalling] = useState(false);
   const [testResult, setTestResult] = useState<{ ok: boolean; text: string } | null>(null);
   const [demoCallData, setDemoCallData] = useState<any>(null);
+  const [incomingCallData, setIncomingCallData] = useState<any>(null);
+  const [simCallerPhone, setSimCallerPhone] = useState('');
+  const [inbFilter, setInbFilter] = useState<'all' | 'callback'>('all');
 
   const blankFarmer = { name: '', farmerId: '', age: '', district: profile.location.split(',')[0] || 'Coimbatore', village: '', phone: '', lang: profile.lang === 'ta' ? 'ta' : 'en', crop: profile.crop || 'Paddy' };
   const [fForm, setFForm] = useState<any>(blankFarmer);
@@ -2390,6 +2636,7 @@ function OfficeCenterPage() {
             ['publish', t('Admin Publish & Schemes'), 'megaphone', !publishedBroadcast ? t('Draft').toUpperCase() : 'LIVE'],
             ['register', t('Farmer ID Registration'), 'idCard', String(farmers.length)],
             ['logs', t('AI Agent Call Logs'), 'phoneCall', runningCalls > 0 ? `${runningCalls}` : String(callLogs.length)],
+            ['receive', t('Receive Calls'), 'phone', String(inboundLogs.filter((x: any) => x.callbackRequested && !x.resolved).length || inboundLogs.length)],
           ].map(([k, label, ic, badge]: any) => (
             <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
               className={'inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold border transition ' + (tab === k ? 'bg-forest text-white border-forest shadow-md shadow-green-900/15' : 'bg-white text-stone-700 border-stone-200 hover:bg-green-50 hover:text-forest')}>
@@ -2821,6 +3068,107 @@ function OfficeCenterPage() {
         </Card>
       )}
 
+      {/* TAB 4: RECEIVE CALLS (INBOUND AI HELPLINE) */}
+      {tab === 'receive' && (
+        <div className="space-y-4">
+          <Card className="p-5 border-2 border-sky-200/80 bg-gradient-to-br from-sky-50/60 to-white">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 text-emerald-800 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider">
+                    <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                    {callConfig?.configured ? 'Exotel Inbound Ready' : 'Demo Helpline Ready'}
+                  </span>
+                  {callConfig?.from && <span className="font-mono text-xs font-bold text-ink">Helpline: {callConfig.from}</span>}
+                </div>
+                <h3 className="font-display font-extrabold text-lg text-ink mt-1.5">
+                  {profile.lang === 'ta' ? 'விவசாயிகள் அழைப்பு உதவி மையம் (Inbound AI Agent)' : 'Farmer Inbound Helpline (Receive Calls)'}
+                </h3>
+                <p className="text-xs text-stone-600 mt-1 max-w-2xl">
+                  {profile.lang === 'ta'
+                    ? 'விவசாயிகள் உங்கள் உதவி எண்ணிற்கு அழைக்கும்போது, AI உதவியாளர் தமிழில் பதிலளிக்கும்: 1-மழை எச்சரிக்கை, 2-பயிர் ஆபத்து, 3-அரசு திட்டங்கள் & விண்ணப்பிக்கும் முறை, 4-அதிகாரி திரும்ப அழைப்பு.'
+                    : 'When farmers call your helpline, the AI agent answers in Tamil (or any of 6 languages) with IVR keys (1 Rain Alert, 2 Crop Risk, 3 Schemes & How to Apply, 4 Officer Callback) plus voice/text Q&A.'}
+                </p>
+              </div>
+              <div className="flex flex-col sm:flex-row gap-2 shrink-0">
+                <input value={simCallerPhone} onChange={e => setSimCallerPhone(e.target.value)}
+                  placeholder={`+91 ${farmers[0]?.phone || '9842100112'}`}
+                  className="rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs text-ink num min-w-[170px]" />
+                <button onClick={() => {
+                  const clean = String(simCallerPhone || farmers[0]?.phone || '9842100112').replace(/\D/g, '').slice(-10);
+                  const found = farmers.find((f: any) => String(f.phone).replace(/\D/g, '').slice(-10) === clean);
+                  setIncomingCallData({
+                    key: Date.now(),
+                    phone: clean,
+                    farmerName: found ? found.name : 'Farmer Caller',
+                    farmerId: found ? found.farmerId : 'UNREGISTERED',
+                    village: found ? found.village : '',
+                    district: found ? found.district : profile.location.split(',')[0],
+                    crop: found ? found.crop : profile.crop,
+                    lang: found ? found.lang : 'ta',
+                  });
+                }} className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-700 shadow-md whitespace-nowrap">
+                  <Icon n="phoneCall" size={15} />{t('Simulate Incoming Call')}
+                </button>
+              </div>
+            </div>
+            <div className="mt-3 pt-3 border-t border-sky-200/70 text-[11px] text-stone-700 flex flex-wrap items-center justify-between gap-2">
+              <span><b>Exotel Inbound Webhook:</b> <code className="bg-white border border-stone-200 px-1.5 py-0.5 rounded font-mono">{callConfig?.hasPublicUrl ? 'YOUR_PUBLIC_BASE_URL' : 'https://<your-ngrok-url>'}/api/exotel-inbound</code> (point your Exotel ExoPhone App Bazaar Passthru/Greeting URL here to receive real farmer calls live).</span>
+              <button onClick={refreshInboundLogs} className="rounded-lg border border-stone-300 bg-white px-2.5 py-1 font-bold hover:bg-stone-50">{t('Recheck')}</button>
+            </div>
+          </Card>
+
+          <Card className="p-5">
+            <CardTitle icon="phone" right={
+              <div className="flex items-center gap-2">
+                <button onClick={() => setInbFilter('all')} className={'rounded-full px-2.5 py-0.5 text-[11px] font-bold border ' + (inbFilter === 'all' ? 'bg-forest text-white border-forest' : 'bg-white text-stone-600 border-stone-200')}>{t('All')} ({inboundLogs.length})</button>
+                <button onClick={() => setInbFilter('callback')} className={'rounded-full px-2.5 py-0.5 text-[11px] font-bold border ' + (inbFilter === 'callback' ? 'bg-amber-600 text-white border-amber-600' : 'bg-white text-stone-600 border-stone-200')}>{t('Callback Requested')} ({inboundLogs.filter((x: any) => x.callbackRequested && !x.resolved).length})</button>
+                {inboundLogs.length > 0 && <button onClick={clearInboundLogs} className="text-xs font-semibold text-stone-500 hover:text-red-600">{t('Clear logs')}</button>}
+              </div>
+            }>{t('Inbound Call Logs')}</CardTitle>
+            {inboundLogs.filter((x: any) => inbFilter === 'all' || (x.callbackRequested && !x.resolved)).length === 0 ? (
+              <Empty icon="phone" title={profile.lang === 'ta' ? 'இன்னும் வரும் அழைப்புகள் இல்லை' : 'No received calls yet'} hint={profile.lang === 'ta' ? 'மேலே உள்ள “வரும் அழைப்பை சோதி” பொத்தானை அழுத்தவும்.' : 'Click "Simulate Incoming Call" above to test receiving a farmer call.'} />
+            ) : (
+              <div className="space-y-3">
+                {inboundLogs.filter((x: any) => inbFilter === 'all' || (x.callbackRequested && !x.resolved)).map((c: any) => {
+                  const needsCb = c.callbackRequested && !c.resolved;
+                  const scriptTxt = (c.transcript || []).map((m: any) => `${m.r === 'u' ? 'Farmer' : 'AI Agent'}: ${m.x}`).join('\n') || `Topic: ${c.topic || 'Helpline Menu'}`;
+                  return (
+                    <div key={c.id} className={'rounded-2xl border p-4 ' + (needsCb ? 'border-amber-300 bg-amber-50/40' : 'border-stone-200')}>
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className={'rounded-full px-2.5 py-0.5 text-[10px] font-bold ' + (needsCb ? 'bg-amber-200 text-amber-900' : c.resolved ? 'bg-emerald-100 text-emerald-800' : 'bg-sky-100 text-sky-800')}>{c.status}</span>
+                            <span className="rounded-full bg-stone-200 text-stone-700 px-2 py-0.5 text-[10px] font-bold uppercase">{c.mode === 'exotel-inbound' ? 'LIVE EXOTEL' : 'DEMO INBOUND'}</span>
+                            <span className="font-bold text-sm text-ink">{c.farmerName}</span>
+                            <span className="font-mono text-[11px] text-stone-500">{c.farmerId}</span>
+                          </div>
+                          <p className="text-xs text-stone-600 mt-1 num">+91 {c.phone} · {(VOICE_LANGS[c.lang] || VOICE_LANGS.ta).native} · {c.time}{c.durationSec ? ` · ${c.durationSec}s` : ''}</p>
+                          <p className="text-xs text-stone-500 mt-0.5"><b>Topics:</b> {c.topic || 'Helpline Menu'}</p>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                          <button onClick={() => openDemoCallFor({ name: c.farmerName, farmerId: c.farmerId, phone: c.phone, lang: c.lang || 'ta' })} className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-700">
+                            <Icon n="phoneCall" size={13} />{t('Call Back')}
+                          </button>
+                          <button onClick={() => setActiveTranscript({ title: `Inbound Transcript — ${c.farmerName}`, farmer: { name: c.farmerName, farmerId: c.farmerId, lang: c.lang || 'ta' }, script: scriptTxt })} className="rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-semibold text-ink hover:bg-stone-50">
+                            {t('Read Script')}
+                          </button>
+                          {needsCb && (
+                            <button onClick={() => resolveInboundLog(c.id)} className="rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800 hover:bg-emerald-100">
+                              {t('Mark Resolved')}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </Card>
+        </div>
+      )}
+
       {/* Confirm Publish Modal */}
       {confirmOpen && (
         <div className="fixed inset-0 z-50 grid place-items-center p-4" role="dialog" aria-modal="true">
@@ -2887,6 +3235,11 @@ function OfficeCenterPage() {
             </div>
           </Card>
         </div>
+      )}
+
+      {/* Live Incoming Farmer Call Modal */}
+      {incomingCallData && (
+        <InboundCallModal incoming={incomingCallData} onClose={() => setIncomingCallData(null)} onSaveLog={addInboundLog} />
       )}
 
       {/* Live Interactive Demo Call Modal */}
@@ -3044,6 +3397,7 @@ function App() {
   });
   const [publishedBroadcast, setPublishedBroadcast] = useState<any>(() => loadRaw('cc_published', null));
   const [callLogs, setCallLogs] = useState<any[]>(() => loadRaw('cc_call_logs', []));
+  const [inboundLogs, setInboundLogs] = useState<any[]>(() => loadRaw('cc_inbound_logs', []));
   const [callQueueRunning, setCallQueueRunning] = useState(false);
   const [callConfig, setCallConfig] = useState<any>({ configured: false, provider: 'none', from: '' });
   const callTimersRef = useRef<any[]>([]);
@@ -3071,6 +3425,35 @@ function App() {
   useEffect(() => { save('cc_schemes', schemes); }, [schemes]);
   useEffect(() => { save('cc_published', publishedBroadcast); }, [publishedBroadcast]);
   useEffect(() => { save('cc_call_logs', callLogs); }, [callLogs]);
+  useEffect(() => { save('cc_inbound_logs', inboundLogs); }, [inboundLogs]);
+
+  const refreshInboundLogs = useCallback(async () => {
+    try {
+      const r = await fetch('/api/inbound-calls');
+      if (r.ok) {
+        const d = await r.json();
+        if (d && Array.isArray(d.calls) && d.calls.length > 0) {
+          setInboundLogs(prev => {
+            const seen = new Set(prev.map((x: any) => x.callSid || x.id));
+            const fresh = d.calls.filter((x: any) => !seen.has(x.callSid || x.id)).map((x: any) => {
+              const found = farmers.find((f: any) => String(f.phone).replace(/\D/g, '').slice(-10) === String(x.phone).replace(/\D/g, '').slice(-10));
+              return { ...x, farmerName: found ? found.name : 'Farmer Caller', farmerId: found ? found.farmerId : 'UNREGISTERED' };
+            });
+            return fresh.length ? [...fresh, ...prev] : prev;
+          });
+        }
+      }
+    } catch (e) {}
+  }, [farmers]);
+  useEffect(() => { refreshInboundLogs(); }, [refreshInboundLogs]);
+
+  const addInboundLog = (rec: any) => setInboundLogs(list => [rec, ...list]);
+  const resolveInboundLog = async (id: string) => {
+    setInboundLogs(list => list.map(x => x.id === id ? { ...x, resolved: true, status: 'Resolved' } : x));
+    try { await fetch('/api/inbound-resolve', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, resolved: true }) }); } catch (e) {}
+    toast('Callback marked as resolved');
+  };
+  const clearInboundLogs = () => { setInboundLogs([]); toast('Inbound logs cleared'); };
   useEffect(() => () => { callTimersRef.current.forEach(clearTimeout); }, []);
 
   const toast = useCallback((m: string) => { const id = Math.random(); setToasts(x => [...x, { id, m }]); setTimeout(() => setToasts(x => x.filter(y => y.id !== id)), 2800); }, []);
@@ -3291,6 +3674,7 @@ function App() {
     speech, farmers, addFarmer, updateFarmer, removeFarmer, schemes, addScheme,
     publishedBroadcast, publishBroadcast, unpublishBroadcast,
     callLogs, callQueueRunning, replayCallLog, clearCallLogs,
+    inboundLogs, addInboundLog, resolveInboundLog, clearInboundLogs, refreshInboundLogs,
     callConfig, refreshCallConfig,
   };
   const Page = PAGES[page];
