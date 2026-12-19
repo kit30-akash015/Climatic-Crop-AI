@@ -223,6 +223,18 @@ const TA: Record<string, string> = {
   'Close Card': 'அட்டையை மூடு',
   'Add Government Scheme': 'அரசு திட்டத்தைச் சேர்', 'Add & Select Scheme': 'சேர்த்து தேர்ந்தெடு',
   'Draft — Waiting for Admin Publish': 'வரைவு — நிர்வாக வெளியீட்டிற்காக காத்திருக்கிறது',
+  'Add Government Scheme': 'அரசு திட்டத்தைச் சேர்', 'Add & Select Scheme': 'சேர்த்து தேர்ந்தெடு',
+  'Draft — Waiting for Admin Publish': 'வரைவு — நிர்வாக வெளியீட்டிற்காக காத்திருக்கிறது',
+  'Demo Call': 'மாதிரி அழைப்பு',
+  'Try Demo Call': 'மாதிரி அழைப்பு செய்',
+  'Publish & Run Demo Calls': 'வெளியிட்டு மாதிரி அழைப்பு தொடங்கு',
+  'End Call': 'அழைப்பை முடி',
+  'Replay Call': 'மீண்டும் ஒலிக்க',
+  'Mute': 'ஒலி நிறுத்து',
+  'Unmute': 'ஒலி இயக்கு',
+  'Call Completed': 'அழைப்பு முடிந்தது',
+  'Live Call Caption': 'நேரடி அழைப்பு உரை',
+  'DEMO CALL': 'மாதிரி அழைப்பு',
   'Voice language': 'குரல் மொழி',
   'Income Support': 'வருமான ஆதரவு', 'Climate & Crop Insurance': 'பயிர் காப்பீடு',
   'Credit & Loan': 'வேளாண் கடன்', 'Water & Drought Support': 'பாசனம் & வறட்சி ஆதரவு',
@@ -1859,6 +1871,140 @@ function FarmerIDCard({ farmer }: any) {
   );
 }
 
+function DemoCallModal({ call, onClose, speech, toast }: any) {
+  const { t, profile } = useApp();
+  const ta = profile.lang === 'ta';
+  const [phase, setPhase] = useState<'dialing' | 'ringing' | 'connected' | 'ended'>('dialing');
+  const [secs, setSecs] = useState(0);
+  const [muted, setMuted] = useState(false);
+  const timersRef = useRef<any[]>([]);
+  const tickRef = useRef<any>(null);
+
+  const clearAll = () => {
+    timersRef.current.forEach(clearTimeout);
+    timersRef.current = [];
+    if (tickRef.current) { clearInterval(tickRef.current); tickRef.current = null; }
+  };
+
+  const startCall = useCallback(() => {
+    clearAll();
+    speech.stop();
+    setPhase('dialing');
+    setSecs(0);
+    timersRef.current.push(setTimeout(() => setPhase('ringing'), 800));
+    timersRef.current.push(setTimeout(() => {
+      setPhase('connected');
+      tickRef.current = setInterval(() => setSecs(s => s + 1), 1000);
+      if (!muted) {
+        speech.speak(call.script, call.lang || 'ta', {
+          id: 'demo-call-modal',
+          onWarn: (msg: string) => toast(msg),
+          onEnd: () => {
+            setPhase('ended');
+            if (tickRef.current) { clearInterval(tickRef.current); tickRef.current = null; }
+          },
+        });
+      }
+    }, 2200));
+  }, [call, speech, muted, toast]);
+
+  useEffect(() => {
+    startCall();
+    return () => { clearAll(); speech.stop(); };
+  }, [call.key]);
+
+  const toggleMute = () => {
+    if (!muted) { setMuted(true); speech.stop(); }
+    else {
+      setMuted(false);
+      if (phase === 'connected') {
+        speech.speak(call.script, call.lang || 'ta', {
+          id: 'demo-call-modal',
+          onWarn: (msg: string) => toast(msg),
+          onEnd: () => {
+            setPhase('ended');
+            if (tickRef.current) { clearInterval(tickRef.current); tickRef.current = null; }
+          },
+        });
+      }
+    }
+  };
+
+  const hangUp = () => {
+    clearAll();
+    speech.stop();
+    setPhase('ended');
+  };
+
+  const fmtTime = (n: number) => `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
+  const langInfo = VOICE_LANGS[call.lang] || VOICE_LANGS.en;
+  const phaseLabel =
+    phase === 'dialing' ? (ta ? 'எண் இணைக்கிறது…' : 'Dialing…')
+    : phase === 'ringing' ? (ta ? 'அழைப்பு ஒலிக்கிறது…' : 'Ringing…')
+    : phase === 'connected' ? (ta ? `இணைந்தது · ${fmtTime(secs)}` : `Connected · ${fmtTime(secs)}`)
+    : (ta ? `${t('Call Completed')} · ${fmtTime(secs)}` : `Call Completed · ${fmtTime(secs)}`);
+
+  return (
+    <div className="fixed inset-0 z-[60] grid place-items-center p-4" role="dialog" aria-modal="true" aria-label={t('Demo Call')}>
+      <div className="absolute inset-0 bg-ink/60 backdrop-blur-sm" onClick={() => { clearAll(); speech.stop(); onClose(); }} />
+      <div className="relative w-full max-w-md rounded-3xl overflow-hidden shadow-2xl bg-white page-in">
+        <div className="leafbg text-white p-6 text-center relative">
+          <button onClick={() => { clearAll(); speech.stop(); onClose(); }} aria-label={t('Close')} className="absolute top-4 right-4 h-8 w-8 rounded-full bg-white/15 hover:bg-white/25 grid place-items-center">
+            <Icon n="x" size={16} />
+          </button>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/25 border border-amber-300/40 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-100">
+            <Icon n="phoneCall" size={12} /> {t('DEMO CALL')} · {langInfo.native}
+          </span>
+          <div className="relative mx-auto mt-5 h-24 w-24 grid place-items-center">
+            {(phase === 'dialing' || phase === 'ringing') && (
+              <>
+                <span className="absolute inset-0 rounded-full bg-fresh/40 ring-pulse" />
+                <span className="absolute inset-0 rounded-full bg-fresh/25 ring-pulse" style={{ animationDelay: '.6s' }} />
+              </>
+            )}
+            <div className="relative h-20 w-20 rounded-full bg-white/15 border-2 border-white/40 grid place-items-center font-display font-extrabold text-3xl text-white">
+              {(call.farmerName || 'F').charAt(0).toUpperCase()}
+            </div>
+          </div>
+          <h3 className="font-display font-extrabold text-xl mt-3">{call.farmerName}</h3>
+          <p className="text-xs text-green-100 font-mono mt-0.5">+91 {call.phone} · {call.farmerId}</p>
+          <p className="text-sm font-bold text-amber-200 mt-2 flex items-center justify-center gap-2">
+            {phase === 'connected' && !muted && <AudioWave active color="#FDE68A" />}
+            {phaseLabel}
+          </p>
+        </div>
+
+        <div className="p-5 space-y-4">
+          <div className="rounded-2xl bg-stone-50 border border-stone-200 p-3.5 max-h-44 overflow-y-auto">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-stone-400 mb-1">{t('Live Call Caption')}</p>
+            <p className="text-xs text-ink leading-relaxed whitespace-pre-wrap">{call.script}</p>
+          </div>
+          <p className="text-[11px] text-stone-500 text-center">
+            {ta ? 'இது உலாவி மாதிரி AI அழைப்பு. நேரடி +91 அழைப்பிற்கு Exotel விவரங்களை அமைக்கவும்.' : 'Simulated browser AI demo call (works on GitHub Pages). Add Exotel keys in Step 4 for real +91 mobile calls.'}
+          </p>
+          <div className="flex items-center justify-center gap-3">
+            <button onClick={toggleMute} className={'inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold border transition ' + (muted ? 'bg-amber-50 border-amber-300 text-amber-900' : 'bg-white border-stone-300 text-ink hover:bg-stone-50')}>
+              <Icon n={muted ? 'volumeX' : 'volume'} size={15} />{muted ? t('Unmute') : t('Mute')}
+            </button>
+            <button onClick={() => { setMuted(false); startCall(); }} className="inline-flex items-center gap-1.5 rounded-xl bg-green-50 border border-green-200 px-4 py-2.5 text-xs font-bold text-forest hover:bg-green-100">
+              <Icon n="reset" size={14} />{t('Replay Call')}
+            </button>
+            {phase !== 'ended' ? (
+              <button onClick={hangUp} className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-5 py-2.5 text-xs font-bold text-white hover:bg-red-700 shadow-lg">
+                <Icon n="phone" size={14} />{t('End Call')}
+              </button>
+            ) : (
+              <button onClick={() => { clearAll(); speech.stop(); onClose(); }} className="inline-flex items-center gap-1.5 rounded-xl bg-forest px-5 py-2.5 text-xs font-bold text-white hover:bg-green-800">
+                {t('Close')}
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function OfficeCenterPage() {
   const {
     t, toast, w, alerts, profile, speech,
@@ -1902,6 +2048,7 @@ function OfficeCenterPage() {
   const [testPhone, setTestPhone] = useState('');
   const [testCalling, setTestCalling] = useState(false);
   const [testResult, setTestResult] = useState<{ ok: boolean; text: string } | null>(null);
+  const [demoCallData, setDemoCallData] = useState<any>(null);
 
   const blankFarmer = { name: '', farmerId: '', age: '', district: profile.location.split(',')[0] || 'Coimbatore', village: '', phone: '', lang: profile.lang === 'ta' ? 'ta' : 'en', crop: profile.crop || 'Paddy' };
   const [fForm, setFForm] = useState<any>(blankFarmer);
@@ -2066,7 +2213,23 @@ function OfficeCenterPage() {
     toast('New government scheme added and selected');
   };
 
-  const handleConfirmPublish = () => {
+  const openDemoCallFor = (farmer: any, customMsg?: string, langOverride?: string) => {
+    const lang = langOverride || (callLangOverride === 'auto' ? (farmer.lang || 'ta') : callLangOverride);
+    const scriptText = customMsg
+      || (useCustomScript && customScript.trim()
+        ? applyCallTemplate(customScript, farmer, selectedAlerts.length ? selectedAlerts : [alerts[0]].filter(Boolean), selectedSchemes)
+        : buildCallScript({ ...farmer, lang }, selectedAlerts.length ? selectedAlerts : [alerts[0]].filter(Boolean), selectedSchemes));
+    setDemoCallData({
+      key: Date.now(),
+      farmerName: farmer.name || 'Farmer',
+      farmerId: farmer.farmerId || 'DEMO-ID',
+      phone: String(farmer.phone || '9842100112').replace(/\D/g, '').slice(-10),
+      lang,
+      script: scriptText,
+    });
+  };
+
+  const handleConfirmPublish = (forceDemo = false) => {
     setConfirmOpen(false);
     if (!selectedAlerts.length && !selectedSchemes.length) {
       toast('Select at least one climate alert or scheme to publish'); return;
@@ -2079,12 +2242,15 @@ function OfficeCenterPage() {
       schemes: selectedSchemes,
       targetFarmers,
       targetDistrict,
-      allowSimFallback,
+      allowSimFallback: forceDemo || allowSimFallback,
       customScript: useCustomScript ? customScript : '',
       useCustomScript,
       callLangOverride: callLangOverride === 'auto' ? '' : callLangOverride,
       repeatCount,
     });
+    if (forceDemo && sampleTargetFarmer) {
+      openDemoCallFor(sampleTargetFarmer, renderedSampleScript, effectivePreviewLang);
+    }
     setTab('logs');
   };
 
@@ -2335,12 +2501,16 @@ function OfficeCenterPage() {
                 </div>
               </div>
               <div className="flex flex-wrap gap-2.5 shrink-0">
+                <button onClick={() => openDemoCallFor(sampleTargetFarmer, renderedSampleScript, effectivePreviewLang)}
+                  className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white hover:bg-emerald-700 shadow-md">
+                  <Icon n="phoneCall" size={17} />{t('Try Demo Call')}
+                </button>
                 <button onClick={previewSample} className="inline-flex items-center gap-2 rounded-xl border border-stone-300 bg-white px-4 py-3 text-sm font-semibold text-ink hover:bg-stone-50">
                   <Icon n="volume" size={17} />{t('Preview Script')}
                 </button>
                 <button onClick={() => setConfirmOpen(true)} disabled={callQueueRunning}
                   className={'inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-bold text-white shadow-lg transition ' + (callQueueRunning ? 'bg-stone-400 cursor-not-allowed' : 'bg-forest hover:bg-green-800 shadow-green-900/20')}>
-                  <Icon n="phoneCall" size={18} />
+                  <Icon n="megaphone" size={18} />
                   {callQueueRunning ? t('Calling via Exotel…') : t('Publish & Call Farmers')}
                 </button>
               </div>
@@ -2491,6 +2661,9 @@ function OfficeCenterPage() {
                       <p className="text-xs font-semibold text-ink mt-0.5 flex items-center gap-1 num"><Icon n="phone" size={12} className="text-forest" />+91 {f.phone}</p>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
+                      <button onClick={() => openDemoCallFor(f)} className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-700" title="Simulate live AI call">
+                        <Icon n="phoneCall" size={12} />{t('Demo Call')}
+                      </button>
                       <a href={`tel:+91${String(f.phone).replace(/\D/g, '').slice(-10)}`} className="inline-flex items-center gap-1 rounded-lg bg-green-50 border border-green-200 px-2.5 py-1.5 text-xs font-semibold text-forest hover:bg-green-100" title="Dial directly from device">
                         <Icon n="phone" size={12} />{t('Dial')}
                       </a>
@@ -2541,6 +2714,10 @@ function OfficeCenterPage() {
                         {c.error && <p className="text-xs font-semibold text-red-700 mt-1">⚠ {c.error}</p>}
                       </div>
                       <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                        <button onClick={() => openDemoCallFor({ name: c.farmerName, farmerId: c.farmerId, phone: c.phone, lang: c.lang }, c.script, c.lang)}
+                          className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-700">
+                          <Icon n="phoneCall" size={13} />{t('Demo Call')}
+                        </button>
                         <a href={`tel:+91${String(c.phone).replace(/\D/g, '').slice(-10)}`} className="inline-flex items-center gap-1 rounded-xl border border-green-200 bg-green-50 px-3 py-2 text-xs font-semibold text-forest hover:bg-green-100">
                           <Icon n="phone" size={13} />{t('Dial')}
                         </a>
@@ -2590,9 +2767,14 @@ function OfficeCenterPage() {
                 {profile.lang === 'ta' ? '⚠ Exotel இன்னும் அமைக்கப்படவில்லை. படி 4-இல் விவரங்களை உள்ளிடவும்.' : '⚠ Exotel is not configured yet. Real calls will fail until you enter Exotel keys in Step 4.'}
               </p>
             )}
-            <div className="flex gap-2.5 justify-end mt-5">
+            <div className="flex flex-wrap gap-2.5 justify-end mt-5">
               <button onClick={() => setConfirmOpen(false)} className="rounded-xl border border-stone-300 px-4 py-2 text-sm font-semibold text-stone-700">{t('Cancel')}</button>
-              <button onClick={handleConfirmPublish} className="rounded-xl bg-forest text-white px-5 py-2 text-sm font-bold hover:bg-green-800 flex items-center gap-1.5"><Icon n="check" size={16} />{t('Confirm & Publish')}</button>
+              {!callConfig?.configured && (
+                <button onClick={() => handleConfirmPublish(true)} className="rounded-xl bg-emerald-600 text-white px-4 py-2 text-sm font-bold hover:bg-emerald-700 flex items-center gap-1.5">
+                  <Icon n="phoneCall" size={16} />{t('Publish & Run Demo Calls')}
+                </button>
+              )}
+              <button onClick={() => handleConfirmPublish(false)} className="rounded-xl bg-forest text-white px-5 py-2 text-sm font-bold hover:bg-green-800 flex items-center gap-1.5"><Icon n="check" size={16} />{t('Confirm & Publish')}</button>
             </div>
           </Card>
         </div>
@@ -2623,6 +2805,11 @@ function OfficeCenterPage() {
             </div>
           </Card>
         </div>
+      )}
+
+      {/* Live Interactive Demo Call Modal */}
+      {demoCallData && (
+        <DemoCallModal call={demoCallData} onClose={() => setDemoCallData(null)} speech={speech} toast={toast} />
       )}
 
       {/* View Farmer ID Card Modal */}
