@@ -58,29 +58,28 @@ Open **Voice Assistant** in the left sidebar.
 
 ---
 
-## Connecting Real Mobile Phone Calls (Twilio or Exotel)
+## Connecting Real Mobile Phone Calls (Exotel — India `+91`)
 
-A browser cannot dial real mobile numbers on its own. `server.js` now includes a built-in, zero-dependency calling API:
-- `GET /api/call-config` — checks whether live telephony is configured
-- `POST /api/publish-calls` — dials each farmer's real `+91XXXXXXXXXX` mobile number with their regional alert + scheme explanation
-- `GET /api/call-status?sid=...` — polls live call status from Twilio
+A browser cannot dial real mobile numbers on its own. `server.js` includes a built-in, zero-dependency **Exotel** calling API:
+- `GET /api/call-config` — checks whether Exotel is configured (`?verify=1` checks credentials live)
+- `POST /api/exotel-config` — saves & verifies Exotel keys locally into `.env` (localhost-only)
+- `POST /api/test-call` — dials one `+91` mobile number immediately to verify setup
+- `POST /api/publish-calls` — dials every targeted farmer's Indian mobile number via Exotel (`CallType: trans`)
+- `GET /api/call-status?sid=...` — polls live Exotel call status (`queued` → `in-progress` → `completed`)
+- `GET /api/exotel-greeting?id=...` — returns the exact **edited call message** in ExoML XML (or `?format=text` plain text) for dynamic Exotel voice playback
 
-### Quick Setup (Twilio — ~5 minutes to test on your own mobile)
-1. Create a free/trial account at https://www.twilio.com/console
-2. Get a Twilio phone number (`TWILIO_FROM_NUMBER`, e.g. `+1XXXXXXXXXX`).
-3. On a **Twilio Trial account**, verify each farmer's `+91` mobile number under **Phone Numbers → Manage → Verified Caller IDs**. (Upgrade Twilio to dial any unverified number.)
-4. Copy `.env.example` to `.env` in this folder and fill in:
-   ```env
-   TWILIO_ACCOUNT_SID=ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-   TWILIO_AUTH_TOKEN=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-   TWILIO_FROM_NUMBER=+1xxxxxxxxxx
-   ```
-5. Restart the server: `node server.js`
-6. Open **Farmer Office Center** — the banner will turn green: **`Live Mobile Calling Ready (TWILIO)`**. Clicking **Publish & Call Farmers** will now ring each farmer's mobile phone and speak the alert, government scheme, and how-to-apply instructions in their regional language!
-
-### Production India Setup (Exotel)
-1. Create an Exotel account at https://my.exotel.com and configure your virtual number + Voicebot/Greeting flow (`EXOTEL_APP_URL`).
-2. Copy `.env.example` to `.env` and fill in `EXOTEL_ACCOUNT_SID`, `EXOTEL_API_KEY`, `EXOTEL_API_TOKEN`, `EXOTEL_CALLER_ID`, and `EXOTEL_APP_URL`.
-3. Restart `node server.js`.
+### Quick Setup (Exotel)
+1. Sign up / log in at https://my.exotel.com
+2. Go to **Settings → API Settings** and copy:
+   - `EXOTEL_ACCOUNT_SID`
+   - `EXOTEL_API_KEY`
+   - `EXOTEL_API_TOKEN`
+   - `EXOTEL_SUBDOMAIN` (`api.in.exotel.com` for Mumbai/India or `api.exotel.com` for Singapore)
+3. Copy your **ExoPhone / Virtual Number** (`EXOTEL_CALLER_ID`, e.g. `0444xxxxxxx` or `0804xxxxxxx`).
+4. Provide **one** message URL so Exotel plays your call message:
+   - **Option A (App Bazaar Flow):** Set `EXOTEL_APP_URL` (e.g. `http://my.exotel.com/YOUR_SID/exoml/start_voice/APP_ID`).
+   - **Option B (Dynamic Edited Script):** Run `ngrok http 8080`, copy the `https://...` URL into `PUBLIC_BASE_URL`, and Exotel automatically reads each farmer's edited script from `/api/exotel-greeting?id=<msgId>`.
+5. Open **Farmer Office Center → Step 4**, click **Configure Exotel**, paste your details, and click **Save & Connect Exotel** (or put them in `.env` and restart `node server.js`).
+6. Use **Send 1 Test Call** to confirm your mobile rings, then click **Publish & Call Farmers**.
 
 > **Safety:** `.env` is listed in `.gitignore` and blocked from being served over HTTP by `server.js`. Never share or commit your API tokens.
